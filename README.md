@@ -2,7 +2,7 @@
 
 Self-hostable, modular-monolith workflow automation platform built from scratch with **FastAPI**, **SQLAlchemy 2.0**, **PostgreSQL 16**, **Redis 7**, **Dramatiq**, **React**, **TypeScript**, and **React Flow (`@xyflow/react`)**.
 
-## Capabilities (Milestones 1–5 Complete)
+## Capabilities
 
 - **Auth, Workspaces & RBAC:** JWT access/refresh auth, multi-workspace isolation, `owner / admin / editor / viewer` permissions, structured audit logging.
 - **Visual Workflow Editor:** Dotted RelayFlow canvas, drag-and-drop searchable Node Library, multi-handle branching (`IF`, `Switch`, `Loop`), undo/redo, copy/paste, debounced auto-save, immutable version history/restore, JSON import/export, live `Test Workflow` execution overlay, and `Parameters | Output | Settings | JSON` Inspector drawer.

@@ -1,0 +1,63 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    @apply bg-surface text-on-surface font-body antialiased;
+  }
+}
+
+.canvas-dots {
+  background-image: radial-gradient(#bfc9c0 1.25px, transparent 1.25px);
+  background-size: 20px 20px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* RelayFlow overrides for React Flow controls */
+.react-flow__controls {
+  box-shadow: 0 2px 8px rgba(25, 28, 30, 0.08);
+  border: 1px solid #eceef0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.react-flow__controls-button {
+  background: #ffffff;
+  border-bottom: 1px solid #eceef0;
+  color: #3f4943;
+}
+
+.react-flow__controls-button:hover {
+  background: #f2f4f6;
+}
+
+.react-flow__minimap {
+  background: #ffffff !important;
+  border: 1px solid #bfc9c0 !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+  box-shadow: 0 2px 10px rgba(25, 28, 30, 0.1) !important;
+}
+
+.react-flow__minimap-svg {
+  display: block;
+  border-radius: 9px;
+}
+
+.react-flow__minimap-mask {
+  fill: rgba(242, 244, 246, 0.72) !important;
+}
+
+.react-flow__attribution {
+  display: none !important;
+}

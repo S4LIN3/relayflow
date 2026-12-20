@@ -2,6 +2,56 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  /* Brand — indigo (#635bff) */
+  --brand-900: #29228a;
+  --brand-800: #453cd4;
+  --brand-700: #635bff;
+  --brand-600: #5148e5;
+  --brand-500: #7a73ff;
+  --brand-100: #e5e3ff;
+  --brand-50: #f3f2ff;
+
+  /* Neutrals */
+  --bg-canvas: #f5f6f8;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f2f4f7;
+  --bg-hover: #f7f8fa;
+  --border: #e4e7ec;
+  --border-strong: #cdd3db;
+  --border-focus: var(--brand-500);
+
+  --text-primary: #101828;
+  --text-secondary: #475467;
+  --text-muted: #667085;
+  --text-disabled: #98a2b3;
+  --text-on-brand: #ffffff;
+
+  /* Semantic (text on tinted background) */
+  --success-bg: #dcfce7;
+  --success-text: #166534;
+  --success-solid: #12915f;
+  --warning-bg: #fef3c7;
+  --warning-text: #92400e;
+  --warning-solid: #d97706;
+  --danger-bg: #fee4e2;
+  --danger-text: #b42318;
+  --danger-solid: #d92d20;
+  --info-bg: #e0f2fe;
+  --info-text: #075985;
+  --info-solid: #0ba5ec;
+  --neutral-bg: #eaecf0;
+  --neutral-text: #344054;
+
+  /* Code syntax */
+  --code-key: #4f46e5;
+  --code-string: #9a3412;
+  --code-number: #1d4ed8;
+  --code-bool: #6d28d9;
+  --code-null: #667085;
+  --code-punct: #667085;
+}
+
 @layer base {
   html,
   body,
@@ -10,12 +60,38 @@
   }
 
   body {
-    @apply bg-surface text-on-surface font-body antialiased;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--brand-500);
+    outline-offset: 2px;
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 
 .canvas-dots {
-  background-image: radial-gradient(#bfc9c0 1.25px, transparent 1.25px);
+  background-image: radial-gradient(rgba(16, 24, 40, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.auth-dots {
+  background-image: radial-gradient(rgba(16, 24, 40, 0.07) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
@@ -23,41 +99,48 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* RelayFlow overrides for React Flow controls */
+/* React Flow overrides styled with design tokens */
 .react-flow__controls {
-  box-shadow: 0 2px 8px rgba(25, 28, 30, 0.08);
-  border: 1px solid #eceef0;
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.08);
+  border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
+  background: var(--bg-surface);
 }
 
 .react-flow__controls-button {
-  background: #ffffff;
-  border-bottom: 1px solid #eceef0;
-  color: #3f4943;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
 }
 
 .react-flow__controls-button:hover {
-  background: #f2f4f6;
+  background: var(--bg-subtle);
+  color: var(--text-primary);
 }
 
 .react-flow__minimap {
-  background: #ffffff !important;
-  border: 1px solid #bfc9c0 !important;
-  border-radius: 10px !important;
+  background: var(--bg-surface) !important;
+  border: 1px solid var(--border-strong) !important;
+  border-radius: 8px !important;
   overflow: hidden !important;
-  box-shadow: 0 2px 10px rgba(25, 28, 30, 0.1) !important;
+  box-shadow: 0 4px 12px rgba(16, 24, 40, 0.08) !important;
 }
 
 .react-flow__minimap-svg {
   display: block;
-  border-radius: 9px;
+  border-radius: 7px;
 }
 
 .react-flow__minimap-mask {
-  fill: rgba(242, 244, 246, 0.72) !important;
+  fill: rgba(242, 244, 247, 0.72) !important;
 }
 
 .react-flow__attribution {
   display: none !important;
+}
+
+/* Subtle internal scroll fade */
+.scroll-fade-bottom {
+  mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
 }

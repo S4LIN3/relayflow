@@ -61,7 +61,7 @@ export function NodeLibraryPanel({ catalog, onAddNode, onClose }: NodeLibraryPan
   return (
     <aside
       aria-label="Node Library"
-      className="w-64 shrink-0 h-full bg-surface-lowest border-r border-surface-container flex flex-col min-h-0 overflow-hidden"
+      className="w-[280px] shrink-0 h-full bg-surface border-r border-border flex flex-col min-h-0 overflow-hidden"
     >
       <div className="p-3 border-b border-surface-container flex items-center justify-between gap-2 shrink-0">
         <span className="font-headline text-[14px] font-semibold text-on-surface">
@@ -112,11 +112,11 @@ export function NodeLibraryPanel({ catalog, onAddNode, onClose }: NodeLibraryPan
                     ) : (
                       <ChevronRight className="w-3.5 h-3.5 text-outline shrink-0" />
                     )}
-                    <span className="font-mono text-[11px] uppercase tracking-wider text-on-surface-variant truncate">
+                    <span className="text-[12px] font-medium text-text-secondary truncate">
                       {group.label}
                     </span>
                   </span>
-                  <span className="font-mono text-[10px] text-outline tabular-nums shrink-0">
+                  <span className="text-[12px] text-text-muted tabular-nums shrink-0">
                     {group.items.length}
                   </span>
                 </button>
@@ -145,12 +145,12 @@ export function NodeLibraryPanel({ catalog, onAddNode, onClose }: NodeLibraryPan
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center justify-between gap-1">
-                              <span className="text-xs font-medium text-on-surface truncate">
+                              <span className="text-[13px] font-medium text-text-primary leading-snug">
                                 {item.name}
                               </span>
-                              <Plus className="w-3.5 h-3.5 text-outline opacity-0 group-hover:opacity-100 shrink-0" />
+                              <Plus className="w-3.5 h-3.5 text-text-muted opacity-0 group-hover:opacity-100 shrink-0" />
                             </span>
-                            <span className="block text-[11px] text-outline truncate">
+                            <span className="block text-[12px] leading-4 text-text-muted mt-0.5 line-clamp-2">
                               {item.description}
                             </span>
                           </span>

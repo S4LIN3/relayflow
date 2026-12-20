@@ -45,7 +45,7 @@ export function InspectorDrawer() {
     return (
       <aside
         aria-label="Node Inspector"
-        className="w-80 shrink-0 bg-surface-lowest border-l border-surface-container p-6 flex flex-col items-center justify-center text-center"
+        className="w-[360px] shrink-0 bg-surface border-l border-border p-6 flex flex-col items-center justify-center text-center"
       >
         <p className="font-headline text-[15px] font-semibold text-on-surface mb-1">
           No node selected
@@ -86,7 +86,7 @@ export function InspectorDrawer() {
   return (
     <aside
       aria-label="Node Inspector"
-      className="w-80 shrink-0 bg-surface-lowest border-l border-surface-container flex flex-col min-h-0"
+      className="w-[360px] shrink-0 bg-surface border-l border-border flex flex-col min-h-0"
     >
       {/* Header */}
       <div className="p-4 border-b border-surface-container flex items-center justify-between gap-2">
@@ -124,19 +124,26 @@ export function InspectorDrawer() {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-4 px-4 border-b border-surface-container">
-        {(['parameters', 'output', 'settings', 'json'] as Tab[]).map((t) => (
+      <div className="flex items-center gap-5 px-5 border-b border-border">
+        {(
+          [
+            { id: 'parameters', label: 'Parameters' },
+            { id: 'output', label: 'Output' },
+            { id: 'settings', label: 'Settings' },
+            { id: 'json', label: 'JSON' },
+          ] as { id: Tab; label: string }[]
+        ).map((item) => (
           <button
-            key={t}
+            key={item.id}
             type="button"
-            onClick={() => setTab(t)}
-            className={`py-2.5 text-xs font-medium capitalize border-b-2 transition-colors duration-100 ${
-              tab === t
-                ? 'border-primary text-primary'
-                : 'border-transparent text-on-surface-variant hover:text-on-surface'
+            onClick={() => setTab(item.id)}
+            className={`py-3 text-[13px] font-medium border-b-2 -mb-px transition-colors duration-fast ${
+              tab === item.id
+                ? 'border-brand-700 text-text-primary'
+                : 'border-transparent text-text-secondary hover:text-text-primary'
             }`}
           >
-            {t}
+            {item.label}
           </button>
         ))}
       </div>

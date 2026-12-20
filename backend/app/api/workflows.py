@@ -98,6 +98,7 @@ async def create_folder(
 async def delete_folder(
     workspace_id: str,
     folder_id: str,
+    delete_workflows: bool = Query(default=False),
     _membership: WorkspaceMember = Depends(require_workspace_role(WorkspaceRole.EDITOR)),
     db: AsyncSession = Depends(get_db),
 ) -> None:
@@ -107,6 +108,19 @@ async def delete_folder(
     folder = result.scalar_one_or_none()
     if folder is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Folder not found")
+    wf_result = await db.execute(
+        select(Workflow).where(
+            Workflow.workspace_id == workspace_id,
+            Workflow.folder_id == folder_id,
+        )
+    )
+    workflows_in_folder = list(wf_result.scalars().all())
+    if delete_workflows:
+        for wf in workflows_in_folder:
+            await db.delete(wf)
+    else:
+        for wf in workflows_in_folder:
+            wf.folder_id = None
     await db.delete(folder)
     await db.commit()
 

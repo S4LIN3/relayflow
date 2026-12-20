@@ -43,10 +43,10 @@ export function RelayNodeCard({ data, selected }: NodeProps<Node<RFNodeData>>) {
   return (
     <div
       className={[
-        'w-60 bg-surface-lowest rounded-md p-3.5 transition-shadow duration-100 select-none',
+        'min-w-[220px] w-60 bg-surface rounded-[10px] p-3.5 transition-shadow duration-fast select-none',
         selected
-          ? 'ring-2 ring-primary shadow-lg'
-          : 'border border-outline-variant shadow-sm hover:shadow-md',
+          ? 'border-2 border-brand-600 ring-2 ring-brand-500/20 shadow-md'
+          : 'border border-border-strong shadow-xs hover:shadow-md',
       ].join(' ')}
     >
       {/* Input handles */}
@@ -63,7 +63,7 @@ export function RelayNodeCard({ data, selected }: NodeProps<Node<RFNodeData>>) {
               width: 10,
               height: 10,
               background: '#FFFFFF',
-              border: '2px solid #005235',
+              border: '2px solid var(--brand-700)',
             }}
           />
         );
@@ -75,31 +75,25 @@ export function RelayNodeCard({ data, selected }: NodeProps<Node<RFNodeData>>) {
           <span className={`w-7 h-7 rounded shrink-0 flex items-center justify-center ${badgeClasses}`}>
             <Icon className="w-4 h-4" strokeWidth={2} />
           </span>
-          <span className="font-headline text-[14px] font-semibold text-on-surface truncate">
+          <span className="text-[14px] font-semibold text-text-primary truncate">
             {data.label}
           </span>
         </div>
-        {selected ? (
-          <span className="px-1.5 py-0.5 rounded bg-success-container text-on-success-container text-[11px] font-medium shrink-0">
-            Selected
-          </span>
-        ) : (
-          <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot}`} />
-        )}
+        <span className={`w-2 h-2 rounded-full shrink-0 ${statusDot}`} />
       </div>
 
       {/* Summary */}
-      <p className="font-mono text-[11px] text-on-surface-variant truncate mb-2.5">
+      <p className="font-mono text-[11px] text-text-muted truncate mb-2.5">
         {summarizeConfig(data)}
       </p>
 
       {/* Bottom metadata bar */}
-      <div className="pt-2 border-t border-surface-container flex items-center justify-between gap-2 font-mono text-[11px] text-outline">
+      <div className="pt-2 border-t border-border flex items-center justify-between gap-2 text-[12px] text-text-muted">
         <span className="capitalize truncate">{data.catalog?.category ?? 'node'}</span>
         {data.lastDurationMs !== undefined ? (
-          <span className="tabular-nums text-success">{data.lastDurationMs}ms</span>
+          <span className="tabular-nums text-success-text">{data.lastDurationMs} ms</span>
         ) : (
-          <span>v{data.typeVersion}</span>
+          <span className="tabular-nums">v{data.typeVersion}</span>
         )}
       </div>
 
@@ -129,7 +123,7 @@ export function RelayNodeCard({ data, selected }: NodeProps<Node<RFNodeData>>) {
                 top: `${topPct}%`,
                 width: 10,
                 height: 10,
-                background: '#005235',
+                background: 'var(--brand-700)',
                 border: '2px solid #FFFFFF',
               }}
             />

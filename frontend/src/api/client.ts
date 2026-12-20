@@ -156,8 +156,11 @@ export const api = {
       body: JSON.stringify({ name }),
     }),
 
-  deleteFolder: (workspaceId: string, folderId: string) =>
-    request<void>(`/workspaces/${workspaceId}/folders/${folderId}`, { method: 'DELETE' }),
+  deleteFolder: (workspaceId: string, folderId: string, deleteWorkflows = false) =>
+    request<void>(
+      `/workspaces/${workspaceId}/folders/${folderId}${deleteWorkflows ? '?delete_workflows=true' : ''}`,
+      { method: 'DELETE' },
+    ),
 
   listWorkflows: (
     workspaceId: string,

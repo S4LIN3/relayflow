@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Eye, EyeOff } from 'lucide-react';
 import { api, ApiError } from '../api/client';
+import { Badge, Button } from '../components/ui';
 import { useAuthStore } from '../store/authStore';
 
 export function AuthPage() {
@@ -11,6 +13,7 @@ export function AuthPage() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [fullName, setFullName] = useState('');
   const [workspaceName, setWorkspaceName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -41,24 +44,28 @@ export function AuthPage() {
       setWorkspaces(workspaces);
       navigate('/');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Unable to reach RelayFlow API.');
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Could not reach RelayFlow. Please try again.',
+      );
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-surface">
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-canvas">
       {/* Left Brand Panel */}
-      <div className="hidden lg:flex lg:col-span-6 bg-surface-lowest border-r border-surface-container canvas-dots p-12 flex-col justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded bg-primary flex items-center justify-center text-on-primary">
+      <div className="hidden lg:flex bg-canvas border-r border-border auth-dots p-12 flex-col justify-between">
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-md bg-brand-700 flex items-center justify-center text-text-on-brand">
             <svg
               className="w-5 h-5"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="2.2"
+              strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
@@ -70,70 +77,67 @@ export function AuthPage() {
               <path d="M18 10v2a2 2 0 0 1-2 2h-1" />
             </svg>
           </div>
-          <span className="font-headline text-[22px] font-semibold tracking-[-0.2px] text-on-surface">
+          <span className="text-[18px] font-bold tracking-[-0.02em] text-text-primary">
             RelayFlow
           </span>
         </div>
 
-        <div className="max-w-md space-y-6">
-          <h1 className="font-headline text-[36px] leading-[42px] font-semibold tracking-[-0.5px] text-on-surface">
+        <div className="max-w-[460px] space-y-6 my-auto">
+          <h1 className="text-[40px] leading-[44px] font-bold tracking-[-0.03em] text-text-primary">
             Reliable workflows, built from the ground up.
           </h1>
-          <p className="text-[15px] leading-relaxed text-on-surface-variant">
+          <p className="text-[14px] leading-6 text-text-secondary">
             Self-hostable node-based automation with encrypted credentials, isolated execution
             workers, and real-time run traces.
           </p>
 
-          {/* Compact schematic preview card */}
-          <div className="bg-surface-lowest border border-outline-variant rounded-md p-4 shadow-sm space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-xs text-on-surface-variant">
+          {/* Sample execution preview card */}
+          <div className="bg-surface border border-border rounded-lg p-5 shadow-xs space-y-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[13px] text-text-secondary">
                 POST /hooks/leads-inbound
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-success-container text-on-success-container text-xs font-medium">
-                200 OK
-              </span>
+              <Badge tone="success">200 OK</Badge>
             </div>
-            <div className="h-px bg-surface-container" />
-            <div className="grid grid-cols-3 gap-2 font-mono text-xs text-on-surface-variant tabular-nums">
-              <div className="bg-surface-low rounded p-2">
-                <div className="text-on-surface font-medium">trigger</div>
-                <div>12ms</div>
+            <div className="h-px bg-border" />
+            <div className="grid grid-cols-3 gap-2.5 text-[13px] tabular-nums">
+              <div className="bg-subtle rounded-md p-2.5">
+                <div className="font-mono text-[12px] font-medium text-text-primary">trigger</div>
+                <div className="text-text-muted mt-0.5">12 ms</div>
               </div>
-              <div className="bg-surface-low rounded p-2">
-                <div className="text-on-surface font-medium">logic.if</div>
-                <div>4ms</div>
+              <div className="bg-subtle rounded-md p-2.5">
+                <div className="font-mono text-[12px] font-medium text-text-primary">logic.if</div>
+                <div className="text-text-muted mt-0.5">4 ms</div>
               </div>
-              <div className="bg-surface-low rounded p-2">
-                <div className="text-on-surface font-medium">http.req</div>
-                <div>184ms</div>
+              <div className="bg-subtle rounded-md p-2.5">
+                <div className="font-mono text-[12px] font-medium text-text-primary">http.req</div>
+                <div className="text-text-muted mt-0.5">184 ms</div>
               </div>
             </div>
           </div>
         </div>
 
-        <p className="font-mono text-xs text-outline">
-          Modular monolith · FastAPI · PostgreSQL · Redis
-        </p>
+        <div />
       </div>
 
-      {/* Right Auth Form */}
-      <div className="lg:col-span-6 flex items-center justify-center p-6 sm:p-12">
-        <div className="w-full max-w-md bg-surface-lowest border border-surface-container rounded-md p-8 shadow-sm space-y-6">
+      {/* Right Auth Card */}
+      <div className="flex items-center justify-center p-6 sm:p-12">
+        <div className="w-full max-w-[440px] bg-surface border border-border rounded-xl p-10 shadow-xs space-y-6">
           <div className="space-y-1.5">
-            <h2 className="font-headline text-[24px] font-semibold tracking-[-0.25px] text-on-surface">
+            <h2 className="text-[24px] leading-8 font-bold tracking-[-0.02em] text-text-primary">
               {mode === 'login' ? 'Sign in to RelayFlow' : 'Create your account'}
             </h2>
-            <p className="text-sm text-on-surface-variant">
+            <p className="text-[14px] leading-5 text-text-secondary">
               {mode === 'login'
                 ? 'Access your workspaces, workflows, and execution history.'
-                : 'A default workspace with owner permissions will be created for you.'}
+                : 'A default workspace with Owner permissions will be created for you.'}
             </p>
           </div>
 
           <div
             role="tablist"
-            className="grid grid-cols-2 bg-surface-container rounded p-1 gap-1"
+            aria-label="Authentication mode"
+            className="grid grid-cols-2 bg-subtle border border-border rounded-md p-1 gap-1"
           >
             <button
               type="button"
@@ -143,13 +147,14 @@ export function AuthPage() {
                 setMode('login');
                 setError(null);
               }}
-              className={`h-8 rounded-sm text-sm font-medium transition-colors duration-100 ${
+              className={[
+                'h-8 rounded-sm text-[13px] font-medium transition-colors duration-fast',
                 mode === 'login'
-                  ? 'bg-surface-lowest text-on-surface shadow-sm'
-                  : 'text-on-surface-variant hover:text-on-surface'
-              }`}
+                  ? 'bg-surface text-text-primary shadow-xs'
+                  : 'text-text-secondary hover:text-text-primary',
+              ].join(' ')}
             >
-              Sign In
+              Sign in
             </button>
             <button
               type="button"
@@ -159,31 +164,26 @@ export function AuthPage() {
                 setMode('register');
                 setError(null);
               }}
-              className={`h-8 rounded-sm text-sm font-medium transition-colors duration-100 ${
+              className={[
+                'h-8 rounded-sm text-[13px] font-medium transition-colors duration-fast',
                 mode === 'register'
-                  ? 'bg-surface-lowest text-on-surface shadow-sm'
-                  : 'text-on-surface-variant hover:text-on-surface'
-              }`}
+                  ? 'bg-surface text-text-primary shadow-xs'
+                  : 'text-text-secondary hover:text-text-primary',
+              ].join(' ')}
             >
-              Create Account
+              Create account
             </button>
           </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="rounded border border-error/30 bg-error-container px-3.5 py-2.5 text-sm text-on-error-container"
-            >
-              {error}
-            </div>
-          )}
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {mode === 'register' && (
               <>
                 <div className="space-y-1.5">
-                  <label htmlFor="full-name" className="block text-xs font-medium text-on-surface-variant">
-                    Full Name
+                  <label
+                    htmlFor="full-name"
+                    className="block text-[14px] font-medium text-text-primary"
+                  >
+                    Full name
                   </label>
                   <input
                     id="full-name"
@@ -192,12 +192,15 @@ export function AuthPage() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Alex Kim"
-                    className="w-full h-10 px-3 rounded border border-outline-variant bg-surface text-sm text-on-surface focus:outline-none focus:border-primary"
+                    className="w-full h-[38px] px-3 rounded-md border border-border-strong bg-surface text-[14px] text-text-primary placeholder:text-text-disabled focus:border-brand-500"
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <label htmlFor="workspace-name" className="block text-xs font-medium text-on-surface-variant">
-                    Workspace Name <span className="text-outline">(optional)</span>
+                  <label
+                    htmlFor="workspace-name"
+                    className="block text-[14px] font-medium text-text-primary"
+                  >
+                    Workspace name <span className="font-normal text-text-muted">(optional)</span>
                   </label>
                   <input
                     id="workspace-name"
@@ -205,14 +208,14 @@ export function AuthPage() {
                     value={workspaceName}
                     onChange={(e) => setWorkspaceName(e.target.value)}
                     placeholder="Acme Automation"
-                    className="w-full h-10 px-3 rounded border border-outline-variant bg-surface text-sm text-on-surface focus:outline-none focus:border-primary"
+                    className="w-full h-[38px] px-3 rounded-md border border-border-strong bg-surface text-[14px] text-text-primary placeholder:text-text-disabled focus:border-brand-500"
                   />
                 </div>
               </>
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor="email" className="block text-xs font-medium text-on-surface-variant">
+              <label htmlFor="email" className="block text-[14px] font-medium text-text-primary">
                 Email
               </label>
               <input
@@ -223,38 +226,56 @@ export function AuthPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@company.com"
-                className="w-full h-10 px-3 rounded border border-outline-variant bg-surface text-sm text-on-surface focus:outline-none focus:border-primary"
+                className="w-full h-[38px] px-3 rounded-md border border-border-strong bg-surface text-[14px] text-text-primary placeholder:text-text-disabled focus:border-brand-500"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="password" className="block text-xs font-medium text-on-surface-variant">
+              <label htmlFor="password" className="block text-[14px] font-medium text-text-primary">
                 Password
               </label>
-              <input
-                id="password"
-                type="password"
-                required
-                minLength={mode === 'register' ? 8 : 1}
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'register' ? 'Minimum 8 characters' : '••••••••'}
-                className="w-full h-10 px-3 rounded border border-outline-variant bg-surface text-sm text-on-surface focus:outline-none focus:border-primary"
-              />
+              <div className="relative">
+                <input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={mode === 'register' ? 8 : 1}
+                  autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={mode === 'register' ? 'Minimum 8 characters' : 'Enter password'}
+                  className="w-full h-[38px] pl-3 pr-10 rounded-md border border-border-strong bg-surface text-[14px] text-text-primary placeholder:text-text-disabled focus:border-brand-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="w-8 h-8 flex items-center justify-center rounded-sm absolute right-1 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+              {mode === 'register' && (
+                <p className="text-[13px] text-text-muted">Must be at least 8 characters.</p>
+              )}
             </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-10 rounded bg-primary text-on-primary text-sm font-medium hover:bg-primary-container disabled:opacity-60 transition-colors duration-100"
-            >
+            {error && (
+              <div
+                role="alert"
+                className="rounded-md border border-danger-solid/25 bg-danger-bg px-3.5 py-2.5 text-[13px] text-danger-text"
+              >
+                {error}
+              </div>
+            )}
+
+            <Button type="submit" variant="primary" size="lg" loading={loading} className="w-full">
               {loading
                 ? 'Please wait…'
                 : mode === 'login'
-                  ? 'Sign In'
-                  : 'Create Workspace & Account'}
-            </button>
+                  ? 'Sign in'
+                  : 'Create account'}
+            </Button>
           </form>
         </div>
       </div>

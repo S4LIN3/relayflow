@@ -486,7 +486,7 @@ function EditorInner() {
                 position="bottom-right"
                 pannable
                 zoomable
-                nodeColor="#1B6B4A"
+                nodeColor="#635bff"
                 maskColor="rgba(242, 244, 246, 0.72)"
                 nodeBorderRadius={4}
                 style={{ width: 180, height: 112 }}

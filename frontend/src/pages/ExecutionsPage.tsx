@@ -1,15 +1,60 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { RotateCcw, Search, Square, Activity } from 'lucide-react';
+import {
+  Activity,
+  AlertCircle,
+  CheckCircle2,
+  Clock,
+  Copy,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Square,
+} from 'lucide-react';
 import { api } from '../api/client';
 import { AppShell } from '../components/layout/AppShell';
+import {
+  Badge,
+  type BadgeTone,
+  Button,
+  EmptyState,
+  JsonViewer,
+  formatDate,
+  formatDuration,
+  formatRelativeTime,
+  pluralize,
+  useToast,
+} from '../components/ui';
 import { useAuthStore } from '../store/authStore';
 
 const FILTERS = ['all', 'running', 'succeeded', 'failed'] as const;
 
+function statusTone(status: string): BadgeTone {
+  if (status === 'succeeded') return 'success';
+  if (status === 'failed') return 'danger';
+  if (status === 'running') return 'info';
+  if (status === 'queued') return 'warning';
+  return 'neutral';
+}
+
+function StatusIcon({ status }: { status: string }) {
+  if (status === 'succeeded') {
+    return <CheckCircle2 className="w-4 h-4 text-success-solid shrink-0" aria-hidden="true" />;
+  }
+  if (status === 'failed') {
+    return <AlertCircle className="w-4 h-4 text-danger-solid shrink-0" aria-hidden="true" />;
+  }
+  if (status === 'running') {
+    return <RefreshCw className="w-4 h-4 text-info-solid shrink-0 motion-safe:animate-spin" aria-hidden="true" />;
+  }
+  return <Clock className="w-4 h-4 text-text-muted shrink-0" aria-hidden="true" />;
+}
+
 export function ExecutionsPage() {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const activeWorkspaceId = useAuthStore((s) => s.activeWorkspaceId);
+
   const [statusFilter, setStatusFilter] = useState<(typeof FILTERS)[number]>('all');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -25,7 +70,6 @@ export function ExecutionsPage() {
     refetchInterval: wsConnected ? false : 5000,
   });
 
-  // Live WebSocket stream
   useEffect(() => {
     if (!activeWorkspaceId) return;
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -75,14 +119,17 @@ export function ExecutionsPage() {
   const retryMutation = useMutation({
     mutationFn: (id: string) => api.retryExecution(activeWorkspaceId!, id),
     onSuccess: (next) => {
+      showToast('Retry started.');
       queryClient.invalidateQueries({ queryKey: ['executions', activeWorkspaceId] });
       setSelectedId(next.id);
     },
+    onError: () => showToast('Could not retry run.', 'error'),
   });
 
   const cancelMutation = useMutation({
     mutationFn: (id: string) => api.cancelExecution(activeWorkspaceId!, id),
     onSuccess: () => {
+      showToast('Execution cancelled.');
       queryClient.invalidateQueries({ queryKey: ['executions', activeWorkspaceId] });
       queryClient.invalidateQueries({
         queryKey: ['execution-detail', activeWorkspaceId, selectedId],
@@ -92,191 +139,278 @@ export function ExecutionsPage() {
 
   const detail = detailQuery.data;
 
-  const badgeClass = (status: string) => {
-    if (status === 'succeeded') return 'bg-success-container text-on-success-container';
-    if (status === 'failed') return 'bg-error-container text-on-error-container';
-    if (status === 'running') return 'bg-warning-container text-on-warning-container';
-    return 'bg-surface-container text-on-surface-variant';
-  };
+  async function copyRunId(id: string) {
+    try {
+      await navigator.clipboard.writeText(id);
+      showToast('Run ID copied.');
+    } catch {
+      // ignore
+    }
+  }
 
   return (
     <AppShell
-      title="Live Execution Monitor"
-      statusLabel={wsConnected ? 'Streaming Live' : 'Polling'}
+      title="Live execution monitor"
+      statusLabel={wsConnected ? 'Streaming live' : 'Polling'}
       statusTone={wsConnected ? 'success' : 'neutral'}
+      statusPulse={!wsConnected || true}
+      headerAction={
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<RefreshCw className="w-4 h-4" />}
+          onClick={() => {
+            void listQuery.refetch();
+            if (selectedId) void detailQuery.refetch();
+          }}
+        >
+          Refresh
+        </Button>
+      }
     >
-      {/* Filter & Search Bar */}
-      <section className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {FILTERS.map((f) => (
-            <button
-              key={f}
-              type="button"
-              onClick={() => setStatusFilter(f)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium capitalize border transition-colors ${
-                statusFilter === f
-                  ? 'bg-primary text-on-primary border-primary'
-                  : 'bg-surface-lowest text-on-surface border-outline-variant hover:bg-surface-low'
-              }`}
-            >
-              {f}
-            </button>
-          ))}
+      {/* Filters */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="inline-flex items-center p-1 rounded-md bg-subtle border border-border">
+          {FILTERS.map((f) => {
+            const active = statusFilter === f;
+            return (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setStatusFilter(f)}
+                className={[
+                  'h-7 px-3 rounded-sm text-[13px] font-medium capitalize transition-colors duration-fast',
+                  active
+                    ? 'bg-surface text-text-primary shadow-xs'
+                    : 'text-text-secondary hover:text-text-primary',
+                ].join(' ')}
+              >
+                {f}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="relative w-72">
-          <Search className="w-4 h-4 text-outline absolute left-3 top-2.5" />
+        <div className="relative flex-1 min-w-[240px] max-w-[340px]">
+          <Search
+            className="w-4 h-4 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+            aria-hidden="true"
+          />
           <input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter by run ID or trigger…"
-            className="w-full h-9 pl-9 pr-3 rounded border border-outline-variant bg-surface-lowest text-sm focus:outline-none focus:border-primary"
+            aria-label="Filter executions"
+            className="w-full h-[38px] pl-9 pr-3 rounded-md border border-border-strong bg-surface text-[14px] placeholder:text-text-disabled focus:border-brand-500"
           />
         </div>
-      </section>
+      </div>
 
-      {/* Master-Detail Split Grid */}
+      {/* Master-Detail layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left 5 Columns: Execution Feed */}
-        <section className="lg:col-span-5 bg-surface-lowest border border-surface-container rounded-md overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-surface-container flex items-center justify-between">
-            <h2 className="font-headline text-[15px] font-semibold text-on-surface">
-              Recent Executions
-            </h2>
-            <span className="font-mono text-xs text-outline tabular-nums">
-              {executions.length}
-            </span>
+        {/* Left: Executions list */}
+        <section className="lg:col-span-4 bg-surface border border-border rounded-lg overflow-hidden shadow-xs">
+          <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold text-text-primary">Recent executions</h2>
+            <span className="text-[13px] text-text-muted tabular-nums">{executions.length}</span>
           </div>
 
-          {executions.length === 0 ? (
-            <div className="p-8 text-center space-y-1.5">
-              <Activity className="w-6 h-6 text-outline mx-auto" />
-              <p className="text-sm font-medium text-on-surface">No executions yet</p>
-              <p className="text-xs text-outline">
-                Run a workflow from the Editor or trigger a webhook to see traces here.
-              </p>
-            </div>
-          ) : (
-            <div className="divide-y divide-surface-container max-h-[640px] overflow-y-auto">
-              {executions.map((exec) => (
-                <button
-                  key={exec.id}
-                  type="button"
-                  onClick={() => setSelectedId(exec.id)}
-                  className={`w-full text-left px-5 py-3.5 flex flex-col gap-1.5 transition-colors ${
-                    selectedId === exec.id ? 'bg-surface-variant/60' : 'hover:bg-surface-low'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-xs font-medium text-on-surface">
-                      run_{exec.id.slice(0, 8)}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[11px] font-medium capitalize ${badgeClass(
-                        exec.status,
-                      )}`}
-                    >
-                      {exec.status}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs font-mono text-outline tabular-nums">
-                    <span>{exec.trigger_type} · v{exec.workflow_version}</span>
-                    <span>{exec.duration_ms ?? 0}ms</span>
-                  </div>
-                  <div className="text-[11px] font-mono text-outline">
-                    {new Date(exec.started_at).toLocaleString()}
-                  </div>
-                </button>
+          {listQuery.isLoading ? (
+            <div className="p-4 space-y-3 animate-pulse">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-14 rounded bg-subtle" />
               ))}
+            </div>
+          ) : executions.length === 0 ? (
+            <EmptyState
+              compact
+              icon={<Activity className="w-5 h-5" />}
+              title="No executions yet"
+              description="Run a workflow or trigger a webhook to see traces here."
+            />
+          ) : (
+            <div className="divide-y divide-border max-h-[680px] overflow-y-auto">
+              {executions.map((exec) => {
+                const selected = selectedId === exec.id;
+                return (
+                  <button
+                    key={exec.id}
+                    type="button"
+                    onClick={() => setSelectedId(exec.id)}
+                    className={[
+                      'w-full text-left px-5 py-3.5 min-h-[72px] flex flex-col gap-1.5 transition-colors duration-fast relative',
+                      selected ? 'bg-brand-50' : 'bg-surface hover:bg-hover',
+                    ].join(' ')}
+                  >
+                    {selected && (
+                      <span
+                        className="absolute left-0 top-0 bottom-0 w-[3px] bg-brand-700"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <StatusIcon status={exec.status} />
+                        <span className="font-mono text-[13px] font-medium text-text-primary truncate">
+                          run_{exec.id.slice(0, 8)}
+                        </span>
+                      </div>
+                      <Badge tone={statusTone(exec.status)}>
+                        {exec.status.charAt(0).toUpperCase() + exec.status.slice(1)}
+                      </Badge>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[13px] text-text-muted tabular-nums pl-6">
+                      <span className="truncate capitalize">
+                        {exec.trigger_type} ·{' '}
+                        <span title={formatDate(exec.started_at)}>
+                          {formatRelativeTime(exec.started_at)}
+                        </span>
+                      </span>
+                      <span className="shrink-0">{formatDuration(exec.duration_ms ?? 0)}</span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </section>
 
-        {/* Right 7 Columns: Trace Inspector */}
-        <section className="lg:col-span-7 bg-surface-lowest border border-surface-container rounded-md overflow-hidden">
+        {/* Right: Trace panel */}
+        <section className="lg:col-span-8 bg-surface border border-border rounded-lg overflow-hidden shadow-xs min-w-0">
           {!detail ? (
-            <div className="p-12 text-center text-sm text-outline">
-              Select an execution to inspect its node trace and payloads.
-            </div>
+            <EmptyState
+              icon={<Activity className="w-5 h-5" />}
+              title="Select an execution"
+              description="Choose a run from the list to inspect its timeline and node payloads."
+            />
           ) : (
             <div className="flex flex-col">
-              <div className="px-6 py-4 border-b border-surface-container flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-headline text-[18px] font-semibold text-on-surface">
-                    Trace: run_{detail.id.slice(0, 8)}
-                  </h2>
-                  <p className="font-mono text-xs text-outline tabular-nums">
-                    {detail.trigger_type} · {detail.duration_ms ?? 0}ms ·{' '}
-                    {detail.node_results.length} nodes
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {(detail.status === 'queued' || detail.status === 'running') && (
+              {/* Trace header */}
+              <div className="px-6 py-5 border-b border-border flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-[18px] leading-[26px] font-semibold text-text-primary">
+                      Trace
+                    </h2>
+                    <code className="font-mono text-[13px] px-1.5 py-0.5 rounded-sm bg-subtle text-text-primary">
+                      run_{detail.id.slice(0, 8)}
+                    </code>
                     <button
                       type="button"
-                      onClick={() => cancelMutation.mutate(detail.id)}
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded border border-error/40 text-error text-xs font-medium hover:bg-error-container"
+                      onClick={() => void copyRunId(detail.id)}
+                      aria-label="Copy run ID"
+                      title="Copy full run ID"
+                      className="w-7 h-7 rounded-sm flex items-center justify-center text-text-muted hover:bg-subtle hover:text-text-primary transition-colors duration-fast"
                     >
-                      <Square className="w-3 h-3" />
-                      Cancel
+                      <Copy className="w-3.5 h-3.5" />
                     </button>
+                  </div>
+                  <p className="text-[13px] text-text-muted mt-1 tabular-nums capitalize">
+                    {detail.trigger_type} · {formatDuration(detail.duration_ms ?? 0)} ·{' '}
+                    {pluralize(detail.node_results.length, 'node')} · {formatDate(detail.started_at)}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  {(detail.status === 'queued' || detail.status === 'running') && (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={cancelMutation.isPending}
+                      icon={<Square className="w-3.5 h-3.5" />}
+                      onClick={() => cancelMutation.mutate(detail.id)}
+                    >
+                      Cancel
+                    </Button>
                   )}
-                  <button
-                    type="button"
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={retryMutation.isPending}
+                    icon={<RotateCcw className="w-3.5 h-3.5" />}
                     onClick={() => retryMutation.mutate(detail.id)}
-                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded bg-primary text-on-primary text-xs font-medium hover:bg-primary-container"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    Retry Run
-                  </button>
+                    Retry run
+                  </Button>
                 </div>
               </div>
 
+              {/* Error callout */}
               {detail.error_message && (
-                <div className="mx-6 mt-4 rounded border border-error/30 bg-error-container px-3.5 py-2.5 text-xs font-mono text-on-error-container">
-                  {detail.error_message}
+                <div className="mx-6 mt-5 rounded-lg bg-danger-bg border border-danger-solid/25 px-4 py-3 text-[13px] text-danger-text flex items-start gap-2.5">
+                  <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                  <span className="break-words">{detail.error_message}</span>
                 </div>
               )}
 
+              {/* Node timeline strip */}
+              {detail.node_results.length > 0 && (
+                <div className="px-6 pt-5 flex flex-wrap items-center gap-1.5">
+                  {detail.node_results.map((node) => (
+                    <span
+                      key={node.id}
+                      className={[
+                        'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[12px] font-medium border',
+                        node.status === 'failed'
+                          ? 'bg-danger-bg text-danger-text border-danger-solid/20'
+                          : node.status === 'succeeded'
+                            ? 'bg-success-bg text-success-text border-success-solid/20'
+                            : 'bg-subtle text-text-secondary border-border',
+                      ].join(' ')}
+                    >
+                      <span className="truncate max-w-[140px]">
+                        {node.node_name || node.node_id}
+                      </span>
+                      <span className="opacity-75 tabular-nums">
+                        {formatDuration(node.duration_ms)}
+                      </span>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Node blocks */}
               <div className="p-6 space-y-4">
-                {detail.node_results.map((node) => (
-                  <div
-                    key={node.id}
-                    className="border border-surface-container rounded-md overflow-hidden"
-                  >
-                    <div className="px-4 py-2.5 bg-surface-low flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[11px] font-medium capitalize ${badgeClass(
-                            node.status,
-                          )}`}
-                        >
-                          {node.status}
-                        </span>
-                        <span className="font-headline text-sm font-semibold text-on-surface truncate">
-                          {node.node_name || node.node_id}
-                        </span>
-                        <span className="font-mono text-[11px] text-outline truncate">
-                          {node.node_type}
+                {detail.node_results.map((node) => {
+                  const isFailed = node.status === 'failed';
+                  return (
+                    <div
+                      key={node.id}
+                      className="border border-border rounded-lg overflow-hidden"
+                    >
+                      <div
+                        className={[
+                          'px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-border',
+                          isFailed ? 'bg-danger-bg' : 'bg-hover',
+                        ].join(' ')}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Badge tone={statusTone(node.status)}>
+                            {node.status.charAt(0).toUpperCase() + node.status.slice(1)}
+                          </Badge>
+                          <span className="text-[14px] font-semibold text-text-primary truncate">
+                            {node.node_name || node.node_id}
+                          </span>
+                          <span className="font-mono text-[12px] text-text-muted truncate">
+                            {node.node_type}
+                          </span>
+                        </div>
+                        <span className="text-[13px] text-text-muted tabular-nums shrink-0">
+                          {formatDuration(node.duration_ms)} · try {node.attempt}
                         </span>
                       </div>
-                      <span className="font-mono text-xs text-outline tabular-nums shrink-0">
-                        {node.duration_ms}ms · try {node.attempt}
-                      </span>
+                      <div className="p-4 bg-surface space-y-3">
+                        {node.error_detail && (
+                          <div className="rounded-md bg-danger-bg border border-danger-solid/25 px-3 py-2 text-[13px] text-danger-text">
+                            {node.error_detail.message}
+                          </div>
+                        )}
+                        <JsonViewer data={node.output_data} />
+                      </div>
                     </div>
-                    <div className="p-3 bg-surface-lowest space-y-2">
-                      {node.error_detail && (
-                        <div className="rounded bg-error-container p-2 font-mono text-xs text-on-error-container">
-                          {node.error_detail.message}
-                        </div>
-                      )}
-                      <pre className="font-mono text-[11px] text-on-surface overflow-x-auto bg-surface-low rounded p-2.5 leading-relaxed">
-                        {JSON.stringify(node.output_data, null, 2)}
-                      </pre>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}

@@ -3,28 +3,49 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  AlertCircle,
   ArrowRight,
-  Bot,
   BookOpen,
+  Bot,
+  CheckCircle2,
+  Clock,
   GitBranch,
   MessageSquare,
   Play,
-  Server,
   ShieldCheck,
 } from 'lucide-react';
 import { api, ApiError } from '../api/client';
 import { AppShell } from '../components/layout/AppShell';
+import {
+  Badge,
+  type BadgeTone,
+  Button,
+  EmptyState,
+  formatDate,
+  formatDuration,
+  formatRelativeTime,
+  formatRole,
+  pluralize,
+  useToast,
+} from '../components/ui';
 import { useAuthStore } from '../store/authStore';
+
+function execTone(status: string): BadgeTone {
+  if (status === 'succeeded') return 'success';
+  if (status === 'failed') return 'danger';
+  if (status === 'running') return 'info';
+  return 'neutral';
+}
 
 export function OverviewPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const activeWorkspaceId = useAuthStore((s) => s.activeWorkspaceId);
   const workspaces = useAuthStore((s) => s.workspaces);
   const activeWorkspace = workspaces.find((w) => w.id === activeWorkspaceId);
 
   const [runningId, setRunningId] = useState<string | null>(null);
-  const [runNotice, setRunNotice] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
   const healthQuery = useQuery({
     queryKey: ['health'],
@@ -68,192 +89,159 @@ export function OverviewPage() {
   async function handleRun(workflowId: string, name: string) {
     if (!activeWorkspaceId) return;
     setRunningId(workflowId);
-    setRunNotice(null);
     try {
       const exec = await api.executeWorkflow(activeWorkspaceId, workflowId, {});
-      setRunNotice({
-        tone: exec.status === 'succeeded' ? 'ok' : 'err',
-        text: `Executed "${name}" — ${exec.status} (${exec.duration_ms ?? 0}ms).`,
-      });
+      showToast(
+        `Executed "${name}" — ${exec.status} (${formatDuration(exec.duration_ms ?? 0)}).`,
+        exec.status === 'succeeded' ? 'success' : 'error',
+      );
       queryClient.invalidateQueries({ queryKey: ['overview-executions', activeWorkspaceId] });
     } catch (err) {
-      setRunNotice({
-        tone: 'err',
-        text: err instanceof ApiError ? err.message : 'Execution failed',
-      });
+      showToast(err instanceof ApiError ? err.message : 'Execution failed.', 'error');
     } finally {
       setRunningId(null);
     }
   }
 
-  const execBadge = (status: string) => {
-    if (status === 'succeeded') return 'bg-success-container text-on-success-container';
-    if (status === 'failed') return 'bg-error-container text-on-error-container';
-    if (status === 'running') return 'bg-warning-container text-on-warning-container';
-    return 'bg-surface-container text-on-surface-variant';
-  };
-
   return (
     <AppShell
-      title="Workflows & Runs Overview"
-      statusLabel={healthQuery.data?.status === 'ok' ? 'API Connected' : 'Checking API'}
+      title="Overview"
+      statusLabel={healthQuery.data?.status === 'ok' ? 'API connected' : 'Checking API'}
       statusTone={healthQuery.data?.status === 'ok' ? 'success' : 'neutral'}
     >
-      {runNotice && (
-        <div
-          className={`rounded border px-4 py-2.5 text-sm ${
-            runNotice.tone === 'ok'
-              ? 'border-success/30 bg-success-container text-on-success-container'
-              : 'border-error/30 bg-error-container text-on-error-container'
-          }`}
-        >
-          {runNotice.text}
-        </div>
-      )}
-
-      {/* KPI Strip */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-surface-lowest border border-surface-container rounded-md p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-on-surface-variant text-xs font-medium">
+      {/* Row 1: 4 StatCards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="bg-surface border border-border rounded-lg p-5 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between text-[13px] font-medium text-text-secondary">
             <span>Workflows</span>
-            <GitBranch className="w-4 h-4 text-primary" />
+            <GitBranch className="w-[18px] h-[18px] text-text-secondary" strokeWidth={1.75} />
           </div>
-          <div className="font-headline text-[28px] leading-tight font-semibold text-on-surface tabular-nums">
+          <div className="text-[28px] leading-9 font-bold text-text-primary tabular-nums">
             {workflows.length}
           </div>
-          <div className="font-mono text-xs text-outline">
+          <div className="text-[13px] text-text-muted tabular-nums">
             {activeWorkflowsCount} active · {workflows.length - activeWorkflowsCount} draft
           </div>
         </div>
 
-        <div className="bg-surface-lowest border border-surface-container rounded-md p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-on-surface-variant text-xs font-medium">
+        <div className="bg-surface border border-border rounded-lg p-5 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between text-[13px] font-medium text-text-secondary">
             <span>Executions</span>
-            <Activity className="w-4 h-4 text-primary" />
+            <Activity className="w-[18px] h-[18px] text-text-secondary" strokeWidth={1.75} />
           </div>
-          <div className="font-headline text-[28px] leading-tight font-semibold text-on-surface tabular-nums">
+          <div className="text-[28px] leading-9 font-bold text-text-primary tabular-nums">
             {executions.length}
           </div>
-          <div className="font-mono text-xs text-outline">
+          <div className="text-[13px] text-text-muted tabular-nums">
             {successRate !== null ? `${successRate}% success rate` : 'No runs yet'}
           </div>
         </div>
 
-        <div className="bg-surface-lowest border border-surface-container rounded-md p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-on-surface-variant text-xs font-medium">
-            <span>AI Agents</span>
-            <Bot className="w-4 h-4 text-primary" />
+        <div className="bg-surface border border-border rounded-lg p-5 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between text-[13px] font-medium text-text-secondary">
+            <span>AI agents</span>
+            <Bot className="w-[18px] h-[18px] text-text-secondary" strokeWidth={1.75} />
           </div>
-          <div className="font-headline text-[28px] leading-tight font-semibold text-on-surface tabular-nums">
+          <div className="text-[28px] leading-9 font-bold text-text-primary tabular-nums">
             {agents.length}
           </div>
-          <div className="font-mono text-xs text-outline">
-            {sources.length} knowledge source{sources.length === 1 ? '' : 's'}
+          <div className="text-[13px] text-text-muted tabular-nums">
+            {pluralize(sources.length, 'knowledge source')}
           </div>
         </div>
 
-        <div className="bg-surface-lowest border border-surface-container rounded-md p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-on-surface-variant text-xs font-medium">
+        <div className="bg-surface border border-border rounded-lg p-5 shadow-xs flex flex-col gap-2">
+          <div className="flex items-center justify-between text-[13px] font-medium text-text-secondary">
             <span>Workspace</span>
-            <ShieldCheck className="w-4 h-4 text-success" />
+            <span className="w-7 h-7 rounded-md bg-brand-50 text-brand-700 flex items-center justify-center">
+              <ShieldCheck className="w-4 h-4" strokeWidth={1.75} />
+            </span>
           </div>
-          <div className="font-headline text-[18px] font-semibold text-on-surface truncate">
+          <div className="text-[20px] leading-7 font-bold text-text-primary truncate">
             {activeWorkspace?.name ?? '—'}
           </div>
-          <div className="font-mono text-xs text-outline flex items-center gap-1.5">
-            <Server className="w-3 h-3" />
-            <span className="capitalize">
-              {activeWorkspace?.role ?? 'member'} · {healthQuery.data?.database ?? '…'}
-            </span>
+          <div className="text-[13px] text-text-muted">
+            {formatRole(activeWorkspace?.role)} ·{' '}
+            {healthQuery.data?.status === 'ok' ? 'Connected' : 'Connecting'}
           </div>
         </div>
       </section>
 
-      {/* Main Split Grid: Recent Workflows (7 cols) + Recent Executions (5 cols) */}
+      {/* Row 2: Recent Workflows (2/3) + Recent Executions (1/3) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Recent Workflows */}
-        <section className="lg:col-span-7 bg-surface-lowest border border-surface-container rounded-md overflow-hidden">
-          <div className="px-6 py-4 border-b border-surface-container flex items-center justify-between gap-2">
+        <section className="lg:col-span-8 bg-surface border border-border rounded-lg overflow-hidden shadow-xs">
+          <div className="px-6 py-4 border-b border-border flex items-baseline justify-between gap-3">
             <div>
-              <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-                Recent Workflows
+              <h2 className="text-[18px] leading-[26px] font-semibold text-text-primary">
+                Recent workflows
               </h2>
-              <p className="text-xs text-on-surface-variant">
-                Launch a manual run or jump directly into the visual editor.
+              <p className="text-[13px] text-text-muted mt-0.5">
+                Launch a manual run or jump into the visual editor.
               </p>
             </div>
             <Link
               to="/workflows"
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline shrink-0"
+              className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-700 hover:underline shrink-0"
             >
               View all <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
           {workflows.length === 0 ? (
-            <div className="p-10 text-center space-y-3">
-              <GitBranch className="w-6 h-6 text-outline mx-auto" />
-              <p className="text-sm font-medium text-on-surface">No workflows yet</p>
-              <p className="text-xs text-outline">
-                Create your first workflow to automate webhooks, APIs, and AI agents.
-              </p>
-              <button
-                type="button"
-                onClick={() => navigate('/workflows')}
-                className="h-8 px-3.5 rounded bg-primary text-on-primary text-xs font-medium hover:bg-primary-container"
-              >
-                Create Workflow
-              </button>
-            </div>
+            <EmptyState
+              compact
+              icon={<GitBranch className="w-5 h-5" />}
+              title="No workflows yet"
+              description="Create your first workflow to automate webhooks, APIs, and AI agents."
+              action={
+                <Button variant="secondary" onClick={() => navigate('/workflows')}>
+                  Go to workflows
+                </Button>
+              }
+            />
           ) : (
-            <div className="divide-y divide-surface-container">
+            <div className="divide-y divide-border">
               {workflows.slice(0, 6).map((wf) => (
                 <div
                   key={wf.id}
-                  className="px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-surface-low transition-colors"
+                  className="px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-hover transition-colors duration-fast"
                 >
                   <button
                     type="button"
                     onClick={() => navigate(`/editor/${wf.id}`)}
-                    className="min-w-0 flex-1 text-left"
+                    className="min-w-0 flex-1 text-left group"
                   >
-                    <div className="flex items-center gap-2">
-                      <span className="font-headline text-sm font-semibold text-on-surface truncate hover:text-primary">
+                    <div className="flex items-center gap-2.5">
+                      <span className="text-[15px] font-semibold text-text-primary truncate group-hover:text-brand-700 transition-colors duration-fast">
                         {wf.name}
                       </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                          wf.is_active
-                            ? 'bg-success-container text-on-success-container'
-                            : 'bg-surface-container text-on-surface-variant'
-                        }`}
-                      >
+                      <Badge tone={wf.is_active ? 'success' : 'neutral'}>
                         {wf.is_active ? 'Active' : 'Draft'}
-                      </span>
+                      </Badge>
                     </div>
-                    <div className="font-mono text-[11px] text-outline mt-0.5 tabular-nums">
-                      {wf.node_count} nodes · v{wf.current_version} · Updated{' '}
-                      {new Date(wf.updated_at).toLocaleDateString()}
+                    <div className="text-[13px] text-text-muted mt-0.5 tabular-nums">
+                      {pluralize(wf.node_count, 'node')} · v{wf.current_version} · Updated{' '}
+                      {formatDate(wf.updated_at)}
                     </div>
                   </button>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      disabled={runningId === wf.id}
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={runningId === wf.id}
+                      icon={<Play className="w-3.5 h-3.5" />}
                       onClick={() => void handleRun(wf.id, wf.name)}
-                      className="inline-flex items-center gap-1 h-8 px-2.5 rounded bg-primary text-on-primary text-xs font-medium hover:bg-primary-container disabled:opacity-60"
                     >
-                      <Play className="w-3 h-3" />
-                      {runningId === wf.id ? 'Running…' : 'Run'}
-                    </button>
-                    <button
-                      type="button"
+                      Run
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => navigate(`/editor/${wf.id}`)}
-                      className="h-8 px-2.5 rounded border border-outline-variant bg-surface-lowest text-xs font-medium text-on-surface hover:bg-surface-container"
                     >
                       Edit
-                    </button>
+                    </Button>
                   </div>
                 </div>
               ))}
@@ -261,58 +249,59 @@ export function OverviewPage() {
           )}
         </section>
 
-        {/* Recent Executions */}
-        <section className="lg:col-span-5 bg-surface-lowest border border-surface-container rounded-md overflow-hidden">
-          <div className="px-6 py-4 border-b border-surface-container flex items-center justify-between gap-2">
-            <div>
-              <h2 className="font-headline text-[16px] font-semibold text-on-surface">
-                Recent Executions
-              </h2>
-              <p className="text-xs text-on-surface-variant">Latest workflow runs and timings.</p>
-            </div>
+        <section className="lg:col-span-4 bg-surface border border-border rounded-lg overflow-hidden shadow-xs">
+          <div className="px-5 py-4 border-b border-border flex items-baseline justify-between gap-2">
+            <h2 className="text-[18px] leading-[26px] font-semibold text-text-primary">
+              Recent executions
+            </h2>
             <Link
               to="/executions"
-              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline shrink-0"
+              className="inline-flex items-center gap-1 text-[13px] font-medium text-brand-700 hover:underline shrink-0"
             >
-              Monitor <ArrowRight className="w-3.5 h-3.5" />
+              Open monitor <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
           {executions.length === 0 ? (
-            <div className="p-10 text-center space-y-2">
-              <Activity className="w-6 h-6 text-outline mx-auto" />
-              <p className="text-sm font-medium text-on-surface">No executions yet</p>
-              <p className="text-xs text-outline">
-                Run any workflow to see real-time trace metrics here.
-              </p>
-            </div>
+            <EmptyState
+              compact
+              icon={<Activity className="w-5 h-5" />}
+              title="No executions yet"
+              description="Run a workflow to see execution timings here."
+            />
           ) : (
-            <div className="divide-y divide-surface-container">
-              {executions.slice(0, 7).map((exec) => (
+            <div className="divide-y divide-border">
+              {executions.slice(0, 6).map((exec) => (
                 <Link
                   key={exec.id}
                   to="/executions"
-                  className="px-6 py-3 flex items-center justify-between gap-3 hover:bg-surface-low transition-colors"
+                  className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-hover transition-colors duration-fast"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-medium text-on-surface">
+                      {exec.status === 'succeeded' ? (
+                        <CheckCircle2 className="w-4 h-4 text-success-solid shrink-0" />
+                      ) : exec.status === 'failed' ? (
+                        <AlertCircle className="w-4 h-4 text-danger-solid shrink-0" />
+                      ) : (
+                        <Clock className="w-4 h-4 text-text-muted shrink-0" />
+                      )}
+                      <span className="font-mono text-[13px] font-medium text-text-primary truncate">
                         run_{exec.id.slice(0, 8)}
                       </span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-medium capitalize ${execBadge(
-                          exec.status,
-                        )}`}
-                      >
-                        {exec.status}
+                      <Badge tone={execTone(exec.status)}>
+                        {exec.status.charAt(0).toUpperCase() + exec.status.slice(1)}
+                      </Badge>
+                    </div>
+                    <div className="text-[13px] text-text-muted mt-0.5 pl-6 capitalize truncate">
+                      {exec.trigger_type} ·{' '}
+                      <span title={formatDate(exec.started_at)}>
+                        {formatRelativeTime(exec.started_at)}
                       </span>
                     </div>
-                    <div className="font-mono text-[11px] text-outline mt-0.5">
-                      {exec.trigger_type} · {new Date(exec.started_at).toLocaleString()}
-                    </div>
                   </div>
-                  <span className="font-mono text-xs text-outline tabular-nums shrink-0">
-                    {exec.duration_ms ?? 0}ms
+                  <span className="text-[13px] text-text-muted tabular-nums shrink-0">
+                    {formatDuration(exec.duration_ms ?? 0)}
                   </span>
                 </Link>
               ))}
@@ -321,56 +310,50 @@ export function OverviewPage() {
         </section>
       </div>
 
-      {/* Agent Studio Quick Links */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      {/* Row 3: Quick links */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <Link
           to="/agents"
-          className="bg-surface-lowest border border-surface-container rounded-md p-5 flex items-center gap-3.5 hover:border-outline-variant transition-colors"
+          className="bg-surface border border-border rounded-lg p-5 flex items-start gap-3.5 hover:border-border-strong transition-colors duration-fast shadow-xs"
         >
-          <span className="w-10 h-10 rounded bg-surface-variant text-primary flex items-center justify-center shrink-0">
-            <Bot className="w-5 h-5" />
+          <span className="w-10 h-10 rounded-md bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
+            <Bot className="w-5 h-5" strokeWidth={1.75} />
           </span>
           <div className="min-w-0">
-            <div className="font-headline text-sm font-semibold text-on-surface">
-              Agent Studio ({agents.length})
-            </div>
-            <div className="text-xs text-on-surface-variant truncate">
-              Design Classic &amp; Generative AI agents
-            </div>
+            <div className="text-[15px] font-semibold text-text-primary">Agent Studio</div>
+            <p className="text-[13px] text-text-muted mt-0.5">
+              Design Classic and Generative AI agents ({pluralize(agents.length, 'agent')}).
+            </p>
           </div>
         </Link>
 
         <Link
           to="/knowledge"
-          className="bg-surface-lowest border border-surface-container rounded-md p-5 flex items-center gap-3.5 hover:border-outline-variant transition-colors"
+          className="bg-surface border border-border rounded-lg p-5 flex items-start gap-3.5 hover:border-border-strong transition-colors duration-fast shadow-xs"
         >
-          <span className="w-10 h-10 rounded bg-surface-variant text-primary flex items-center justify-center shrink-0">
-            <BookOpen className="w-5 h-5" />
+          <span className="w-10 h-10 rounded-md bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
+            <BookOpen className="w-5 h-5" strokeWidth={1.75} />
           </span>
           <div className="min-w-0">
-            <div className="font-headline text-sm font-semibold text-on-surface">
-              Knowledge Base ({sources.length})
-            </div>
-            <div className="text-xs text-on-surface-variant truncate">
-              Upload docs for RAG semantic search
-            </div>
+            <div className="text-[15px] font-semibold text-text-primary">Knowledge base</div>
+            <p className="text-[13px] text-text-muted mt-0.5">
+              Upload documents for RAG search ({pluralize(sources.length, 'source')}).
+            </p>
           </div>
         </Link>
 
         <Link
           to="/playground"
-          className="bg-surface-lowest border border-surface-container rounded-md p-5 flex items-center gap-3.5 hover:border-outline-variant transition-colors"
+          className="bg-surface border border-border rounded-lg p-5 flex items-start gap-3.5 hover:border-border-strong transition-colors duration-fast shadow-xs"
         >
-          <span className="w-10 h-10 rounded bg-surface-variant text-primary flex items-center justify-center shrink-0">
-            <MessageSquare className="w-5 h-5" />
+          <span className="w-10 h-10 rounded-md bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
+            <MessageSquare className="w-5 h-5" strokeWidth={1.75} />
           </span>
           <div className="min-w-0">
-            <div className="font-headline text-sm font-semibold text-on-surface">
-              Agent Playground
-            </div>
-            <div className="text-xs text-on-surface-variant truncate">
-              Test chat, tools, traces &amp; HITL gates
-            </div>
+            <div className="text-[15px] font-semibold text-text-primary">Agent playground</div>
+            <p className="text-[13px] text-text-muted mt-0.5">
+              Test chat, tools, traces, and human-in-the-loop approvals.
+            </p>
           </div>
         </Link>
       </section>

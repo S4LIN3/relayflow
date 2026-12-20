@@ -192,7 +192,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       target: e.target,
       targetHandle: e.targetHandle ?? 'in',
       type: 'smoothstep',
-      style: { stroke: '#1B6B4A', strokeWidth: 2 },
+      style: { stroke: '#635bff', strokeWidth: 2 },
     }));
 
     set({
@@ -264,7 +264,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
         target: connection.target ?? '',
         targetHandle: connection.targetHandle ?? 'in',
         type: 'smoothstep',
-        style: { stroke: '#1B6B4A', strokeWidth: 2 },
+        style: { stroke: '#635bff', strokeWidth: 2 },
       };
       return {
         past: [...state.past.slice(-MAX_HISTORY + 1), makeSnapshot(state.nodes, state.edges)],

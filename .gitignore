@@ -30,6 +30,7 @@ npm-debug.log*
 *.zip
 stitch_agentic_workflow_studio.zip
 data/
+docs/
 
 # Tests
 backend/tests/

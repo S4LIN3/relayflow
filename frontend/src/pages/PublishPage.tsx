@@ -1,16 +1,30 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Copy, Rocket, Trash2 } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Rocket, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { AppShell } from '../components/layout/AppShell';
+import {
+  Badge,
+  Button,
+  CodeBlock,
+  EmptyState,
+  Modal,
+  formatDate,
+  getPublicOrigin,
+  useToast,
+} from '../components/ui';
 import { useAuthStore } from '../store/authStore';
 
 export function PublishPage() {
   const queryClient = useQueryClient();
+  const { showToast } = useToast();
   const activeWorkspaceId = useAuthStore((s) => s.activeWorkspaceId);
+
   const [agentId, setAgentId] = useState('');
   const [label, setLabel] = useState('Production');
   const [freshKey, setFreshKey] = useState<string | null>(null);
+  const [copiedFreshKey, setCopiedFreshKey] = useState(false);
+  const [revokeTarget, setRevokeTarget] = useState<{ id: string; label: string } | null>(null);
 
   const agentsQuery = useQuery({
     queryKey: ['agents', activeWorkspaceId],
@@ -19,7 +33,8 @@ export function PublishPage() {
   });
 
   const agents = agentsQuery.data ?? [];
-  const activeAgentId = agentId || agents[0]?.id || '';
+  const activeAgent = agents.find((a) => a.id === agentId) ?? agents[0] ?? null;
+  const activeAgentId = activeAgent?.id ?? '';
 
   const deploymentsQuery = useQuery({
     queryKey: ['deployments', activeWorkspaceId, activeAgentId],
@@ -34,55 +49,62 @@ export function PublishPage() {
       }),
     onSuccess: (dep) => {
       setFreshKey(dep.api_key ?? null);
+      showToast('API key generated and agent deployed.');
       queryClient.invalidateQueries({
         queryKey: ['deployments', activeWorkspaceId, activeAgentId],
       });
     },
+    onError: () => showToast('Could not create deployment.', 'error'),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.deleteDeployment(activeWorkspaceId!, id),
-    onSuccess: () =>
+    onSuccess: () => {
+      setRevokeTarget(null);
+      showToast('Deployment revoked.');
       queryClient.invalidateQueries({
         queryKey: ['deployments', activeWorkspaceId, activeAgentId],
-      }),
+      });
+    },
+    onError: () => showToast('Could not revoke deployment.', 'error'),
   });
 
-  const origin = window.location.origin;
+  const publicOrigin = getPublicOrigin();
   const keyPlaceholder = freshKey ?? '<YOUR_API_KEY>';
-  const curlSnippet = `curl -X POST ${origin}/api/v1/publish/chat/${activeAgentId || '<AGENT_ID>'} \\
+  const agentPlaceholder = activeAgentId || '<AGENT_ID>';
+
+  const curlSnippet = `curl -X POST ${publicOrigin}/api/v1/publish/chat/${agentPlaceholder} \\
   -H "Authorization: Bearer ${keyPlaceholder}" \\
   -H "Content-Type: application/json" \\
   -d '{"message": "Hello!"}'`;
 
-  const widgetSnippet = `<script src="${origin}/widget.js" data-agent-id="${activeAgentId || '<AGENT_ID>'}" data-api-key="${keyPlaceholder}"></script>`;
+  const widgetSnippet = `<script src="${publicOrigin}/widget.js" data-agent-id="${agentPlaceholder}" data-api-key="${keyPlaceholder}"></script>`;
 
-  function copy(text: string) {
-    void navigator.clipboard.writeText(text);
+  async function copyFreshKey() {
+    if (!freshKey) return;
+    try {
+      await navigator.clipboard.writeText(freshKey);
+      setCopiedFreshKey(true);
+      showToast('API key copied.');
+      window.setTimeout(() => setCopiedFreshKey(false), 2000);
+    } catch {
+      // ignore
+    }
   }
 
+  const deployments = deploymentsQuery.data ?? [];
+
   return (
-    <AppShell title="Publish & Deploy" statusLabel="API & Widget" statusTone="success">
-      <section className="bg-surface-lowest border border-surface-container rounded-md p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-headline text-[16px] font-semibold flex items-center gap-2">
-            <Rocket className="w-4 h-4 text-primary" />
-            Deploy Agent
+    <AppShell title="Publish & deploy" statusLabel="API & widget" statusTone="neutral">
+      {/* Card 1: Deploy agent */}
+      <section className="bg-surface border border-border rounded-lg p-6 flex flex-col gap-5 shadow-xs">
+        <div>
+          <h2 className="text-[18px] leading-[26px] font-semibold text-text-primary">
+            Deploy agent
           </h2>
-          <select
-            value={activeAgentId}
-            onChange={(e) => {
-              setAgentId(e.target.value);
-              setFreshKey(null);
-            }}
-            className="h-9 px-3 rounded border border-outline-variant bg-surface text-sm"
-          >
-            {agents.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </select>
+          <p className="text-[13px] text-text-muted mt-0.5">
+            Creates an API key once. Copy it immediately; it cannot be shown again.
+          </p>
         </div>
 
         <form
@@ -91,100 +113,206 @@ export function PublishPage() {
             if (!activeAgentId) return;
             createMutation.mutate();
           }}
-          className="flex flex-wrap gap-2"
+          className="grid grid-cols-1 md:grid-cols-12 gap-4 items-end"
         >
-          <input
-            type="text"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            placeholder="Deployment label (e.g. Production)"
-            className="h-9 w-64 px-3 rounded border border-outline-variant bg-surface text-sm"
-          />
-          <button
-            type="submit"
-            disabled={!activeAgentId || createMutation.isPending}
-            className="h-9 px-4 rounded bg-primary text-on-primary text-sm font-medium hover:bg-primary-container disabled:opacity-50"
-          >
-            Generate API Key &amp; Deploy
-          </button>
+          <div className="md:col-span-4 space-y-1.5">
+            <label htmlFor="publish-agent" className="block text-[14px] font-medium text-text-primary">
+              Agent
+            </label>
+            <select
+              id="publish-agent"
+              value={activeAgentId}
+              onChange={(e) => {
+                setAgentId(e.target.value);
+                setFreshKey(null);
+              }}
+              className="w-full h-[38px] px-3 rounded-md border border-border-strong bg-surface text-[14px] text-text-primary focus:border-brand-500"
+            >
+              {agents.length === 0 ? (
+                <option value="">No agents available</option>
+              ) : (
+                agents.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          <div className="md:col-span-4 space-y-1.5">
+            <label htmlFor="publish-env" className="block text-[14px] font-medium text-text-primary">
+              Environment
+            </label>
+            <select
+              id="publish-env"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+              className="w-full h-[38px] px-3 rounded-md border border-border-strong bg-surface text-[14px] text-text-primary focus:border-brand-500"
+            >
+              <option value="Production">Production</option>
+              <option value="Staging">Staging</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-4">
+            <Button
+              type="submit"
+              variant="primary"
+              loading={createMutation.isPending}
+              disabled={!activeAgentId}
+              icon={<Rocket className="w-4 h-4" />}
+              className="w-full md:w-auto"
+            >
+              Generate API key &amp; deploy
+            </Button>
+          </div>
         </form>
 
+        {/* One-time key reveal */}
         {freshKey && (
-          <div className="p-3.5 rounded border border-success/40 bg-success-container text-on-success-container text-xs font-mono flex items-center justify-between gap-2">
-            <span className="truncate">
-              Copy now (shown once): <strong>{freshKey}</strong>
-            </span>
-            <button
-              type="button"
-              onClick={() => copy(freshKey)}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-primary text-on-primary font-sans"
+          <div className="rounded-lg bg-warning-bg border border-warning-solid/30 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <AlertTriangle className="w-4 h-4 text-warning-text mt-0.5 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-[13px] font-semibold text-warning-text">
+                  Save this API key now — it will not be shown again
+                </div>
+                <code className="block mt-1 font-mono text-[13px] text-text-primary break-all">
+                  {freshKey}
+                </code>
+              </div>
+            </div>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={
+                copiedFreshKey ? (
+                  <Check className="w-3.5 h-3.5 text-success-text" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5" />
+                )
+              }
+              onClick={() => void copyFreshKey()}
             >
-              <Copy className="w-3 h-3" />
-              Copy
-            </button>
+              {copiedFreshKey ? 'Copied' : 'Copy key'}
+            </Button>
           </div>
         )}
 
-        <div className="divide-y divide-surface-container border border-surface-container rounded">
-          {(deploymentsQuery.data ?? []).length === 0 ? (
-            <div className="p-6 text-center text-xs text-outline">
-              No deployments yet for this agent.
-            </div>
+        {/* Deployments table */}
+        <div className="border border-border rounded-lg overflow-hidden">
+          {deployments.length === 0 ? (
+            <EmptyState
+              compact
+              icon={<Rocket className="w-5 h-5" />}
+              title="No deployments yet"
+              description="Generate a key to expose this agent over the REST API."
+            />
           ) : (
-            (deploymentsQuery.data ?? []).map((dep) => (
-              <div key={dep.id} className="px-4 py-3 flex items-center justify-between gap-3">
-                <div>
-                  <div className="text-sm font-medium">
-                    {dep.label} · v{dep.version_number}
-                  </div>
-                  <div className="font-mono text-xs text-outline">{dep.api_key_prefix}</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => deleteMutation.mutate(dep.id)}
-                  className="w-8 h-8 rounded flex items-center justify-center text-on-surface-variant hover:bg-error-container hover:text-error"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-subtle border-b border-border text-[12px] font-medium text-text-muted">
+                    <th className="py-3 px-4">Agent</th>
+                    <th className="py-3 px-4">Environment</th>
+                    <th className="py-3 px-4">Key</th>
+                    <th className="py-3 px-4">Created</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border text-[13px]">
+                  {deployments.map((dep) => (
+                    <tr key={dep.id} className="hover:bg-hover transition-colors duration-fast">
+                      <td className="py-3 px-4 font-medium text-text-primary">
+                        {activeAgent?.name ?? 'Agent'}{' '}
+                        <span className="text-text-muted font-normal">v{dep.version_number}</span>
+                      </td>
+                      <td className="py-3 px-4 text-text-secondary">{dep.label}</td>
+                      <td className="py-3 px-4 font-mono text-[12px] text-text-secondary">
+                        {dep.api_key_prefix}…
+                      </td>
+                      <td className="py-3 px-4 text-text-muted whitespace-nowrap">
+                        {formatDate(dep.created_at)}
+                      </td>
+                      <td className="py-3 px-4">
+                        <Badge tone={dep.is_active ? 'success' : 'neutral'}>
+                          {dep.is_active ? 'Active' : 'Revoked'}
+                        </Badge>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          title="Revoke deployment"
+                          aria-label={`Revoke ${dep.label} deployment`}
+                          onClick={() => setRevokeTarget({ id: dep.id, label: dep.label })}
+                          className="w-8 h-8 rounded-md inline-flex items-center justify-center text-text-muted hover:bg-danger-bg hover:text-danger-text transition-colors duration-fast"
+                        >
+                          <Trash2 className="w-4 h-4" strokeWidth={1.75} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </div>
       </section>
 
+      {/* Row 2: Snippets */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="bg-surface-lowest border border-surface-container rounded-md p-5 space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="font-headline text-[15px] font-semibold">REST API Snippet</h3>
-            <button
-              type="button"
-              onClick={() => copy(curlSnippet)}
-              className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-            >
-              <Copy className="w-3 h-3" /> Copy
-            </button>
+        <section className="bg-surface border border-border rounded-lg p-6 flex flex-col gap-3 shadow-xs">
+          <div>
+            <h3 className="text-[18px] leading-[26px] font-semibold text-text-primary">
+              REST API snippet
+            </h3>
+            <p className="text-[13px] text-text-muted mt-0.5">
+              Invoke the deployed agent from any backend service.
+            </p>
           </div>
-          <pre className="p-3 rounded bg-surface-low font-mono text-[11px] overflow-x-auto leading-relaxed">
-            {curlSnippet}
-          </pre>
+          <CodeBlock code={curlSnippet} language="curl" showWrapToggle defaultWrap={false} />
         </section>
 
-        <section className="bg-surface-lowest border border-surface-container rounded-md p-5 space-y-2">
-          <div className="flex items-center justify-between">
-            <h3 className="font-headline text-[15px] font-semibold">Embeddable Chat Widget</h3>
-            <button
-              type="button"
-              onClick={() => copy(widgetSnippet)}
-              className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-            >
-              <Copy className="w-3 h-3" /> Copy
-            </button>
+        <section className="bg-surface border border-border rounded-lg p-6 flex flex-col gap-3 shadow-xs">
+          <div>
+            <h3 className="text-[18px] leading-[26px] font-semibold text-text-primary">
+              Embeddable chat widget
+            </h3>
+            <p className="text-[13px] text-text-muted mt-0.5">
+              Paste this script tag before the closing body tag of your site.
+            </p>
           </div>
-          <pre className="p-3 rounded bg-surface-low font-mono text-[11px] overflow-x-auto leading-relaxed">
-            {widgetSnippet}
-          </pre>
+          <CodeBlock code={widgetSnippet} language="html" showWrapToggle defaultWrap />
         </section>
       </div>
+
+      {/* Revoke confirmation modal */}
+      <Modal
+        open={Boolean(revokeTarget)}
+        onClose={() => setRevokeTarget(null)}
+        title={`Revoke "${revokeTarget?.label ?? ''}" key?`}
+        description="Requests using this API key will immediately receive 401 Unauthorized."
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setRevokeTarget(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              loading={deleteMutation.isPending}
+              onClick={() => revokeTarget && deleteMutation.mutate(revokeTarget.id)}
+            >
+              Revoke deployment
+            </Button>
+          </>
+        }
+      >
+        <p className="text-[14px] text-text-secondary">
+          This action cannot be undone. You can generate a new API key at any time.
+        </p>
+      </Modal>
     </AppShell>
   );
 }

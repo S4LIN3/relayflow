@@ -2,7 +2,6 @@
 
 Self-hostable visual workflow automation platform and AI Agent Studio built as a modular monolith with FastAPI, React, and PostgreSQL.
 
-[![CI](https://github.com/S4LIN3/relayflow/actions/workflows/ci.yml/badge.svg)](https://github.com/S4LIN3/relayflow/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB.svg)
 ![React](https://img.shields.io/badge/react-18.3-61DAFB.svg)
@@ -71,7 +70,7 @@ RelayFlow provides a visual, node-based environment for building, executing, and
 | **Backend** | Python 3.11+, FastAPI, Uvicorn, Pydantic v2, pydantic-settings, SQLAlchemy 2.0 (async), Alembic, Dramatiq, `httpx`, `pyjwt`, `bcrypt`, `cryptography` (Fernet) |
 | **Database & Queue** | PostgreSQL 16 (`asyncpg`, `psycopg2-binary`), SQLite (`aiosqlite` for local dev), Redis 7 |
 | **AI & Document Processing** | Ollama (optional local LLM endpoint), `numpy`, `pypdf`, `python-docx` |
-| **Infrastructure & CI** | Docker, Docker Compose, Nginx 1.27, GitHub Actions |
+| **Infrastructure** | Docker, Docker Compose, Nginx 1.27 |
 
 ## Prerequisites
 
@@ -172,11 +171,9 @@ npm run build
 npm run preview
 ```
 
-## Testing & CI
+## Testing
 
 Tests live in `backend/tests/` and cover DAG execution order, branching, retries, safe AST expression evaluation, auth/workspace isolation, credential encryption, triggers, workflows, integrations, AI nodes, and Agent Studio.
-
-GitHub Actions (`.github/workflows/ci.yml`) runs linting, tests, typecheck, and the frontend build on every push and pull request to `main`.
 
 ```bash
 # Backend tests

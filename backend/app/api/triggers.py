@@ -178,7 +178,7 @@ async def receive_webhook(
 
     try:
         body_data = await request.json()
-    except Exception:
+    except Exception:  # noqa: BLE001
         raw = await request.body()
         body_data = {"raw": raw.decode("utf-8", errors="replace")} if raw else {}
 

@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 from typing import Any
+
 from cryptography.fernet import Fernet
 
 from app.config import get_settings

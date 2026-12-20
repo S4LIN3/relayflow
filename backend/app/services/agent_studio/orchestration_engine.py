@@ -16,8 +16,8 @@ from app.models.agent_studio import (
     Conversation,
     ExecutionTrace,
 )
-from app.services.agent_studio.llm_client import generate_completion
 from app.services.agent_studio.embeddings import search_knowledge_sources
+from app.services.agent_studio.llm_client import generate_completion
 from app.services.agent_studio.tool_executor import execute_tool
 
 _MATH_EXTRACT = re.compile(r"([0-9]+(?:\.[0-9]+)?\s*[\+\-\*/]\s*[0-9]+(?:\.[0-9]+)?(?:\s*[\+\-\*/]\s*[0-9]+(?:\.[0-9]+)?)*)")
@@ -214,7 +214,7 @@ async def process_message(
                                 "duration_ms": int((time.perf_counter() - t0) * 1000),
                             }
                         )
-                    except Exception as exc:
+                    except Exception as exc:  # noqa: BLE001
                         steps.append(
                             {
                                 "type": "tool_call",
@@ -256,7 +256,7 @@ async def process_message(
                     "duration_ms": int((time.perf_counter() - t0) * 1000),
                 }
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             trace_status = "failed"
             reply_text = f"Agent execution error: {exc}"
             steps.append(

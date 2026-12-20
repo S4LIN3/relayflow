@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Any
-from sqlalchemy import DateTime, ForeignKey, JSON, String, UniqueConstraint
+
+from sqlalchemy import JSON, DateTime, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base

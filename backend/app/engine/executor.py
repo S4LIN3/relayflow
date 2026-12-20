@@ -142,7 +142,7 @@ async def execute_workflow(
                     result = await node_impl.execute(ctx, node_config, incoming_items)
                     last_error = None
                     break
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001
                     last_error = exc
                     if attempt < max_attempts and backoff_ms > 0:
                         wait_s = (

@@ -1,8 +1,10 @@
-from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+import app.models
 from app.api.agent_studio.agents import router as agents_router
 from app.api.agent_studio.knowledge import router as knowledge_router
 from app.api.agent_studio.multi_agent import router as multi_agent_router
@@ -24,7 +26,6 @@ from app.config import get_settings
 from app.core.logging import configure_logging
 from app.db.base import Base
 from app.db.session import get_engine
-import app.models  # noqa: F401  Ensure ORM models are registered on Base.metadata
 
 
 @asynccontextmanager

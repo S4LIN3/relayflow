@@ -30,13 +30,5 @@ npm-debug.log*
 *.zip
 stitch_agentic_workflow_studio.zip
 data/
-docs/
-
-# Tests
-backend/tests/
-test_*.py
-*_test.py
-*.test.ts
-*.test.tsx
-*.spec.ts
-*.spec.tsx
+docs/relayflow-master-design-brief-ui-rebuild-prompt.md
+docs/screenshots/

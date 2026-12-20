@@ -2,6 +2,7 @@
 
 Self-hostable visual workflow automation platform and AI Agent Studio built as a modular monolith with FastAPI, React, and PostgreSQL.
 
+[![CI](https://github.com/S4LIN3/relayflow/actions/workflows/ci.yml/badge.svg)](https://github.com/S4LIN3/relayflow/actions/workflows/ci.yml)
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB.svg)
 ![React](https://img.shields.io/badge/react-18.3-61DAFB.svg)
@@ -9,9 +10,47 @@ Self-hostable visual workflow automation platform and AI Agent Studio built as a
 
 ---
 
+## Demo
+
+<video src="assets/demo.mp4" controls width="100%" muted playsinline></video>
+
+*[Watch or download the demo video (`assets/demo.mp4`)](assets/demo.mp4)*
+
+| Dashboard | Workflow Canvas |
+|---|---|
+| ![Dashboard](assets/screenshots/dashboard.png) | ![Workflow Canvas](assets/screenshots/canvas.png) |
+
+| Execution Monitor | Agent Studio |
+|---|---|
+| ![Execution Monitor](assets/screenshots/executions.png) | ![Agent Studio](assets/screenshots/agent_studio.png) |
+
+### Try It with Seeded Demo Data
+
+Run the idempotent seed script after setup to populate a ready-to-explore workspace:
+
+```bash
+cd backend && .venv/bin/python -m app.seed
+```
+
+- **Demo login:** `demo@relayflow.app` / `demo1234`
+- **Seeded workflows:**
+  1. `Webhook → AI Summarize → Slack`
+  2. `Cron → Fetch API → Filter → Save to DB`
+  3. `RAG Agent Answer Pipeline` (answers from a seeded sample Product Guide)
+
+---
+
 ## Overview
 
 RelayFlow provides a visual, node-based environment for building, executing, and monitoring automated workflows alongside an integrated Agent Studio for AI agents, RAG knowledge bases, and multi-agent routing.
+
+> **Architecture Deep Dive:** Read [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for:
+> - Why modular monolith (not microservices)
+> - DAG execution (Kahn's topological sort, branching, data passing, retries)
+> - Safe AST expression evaluation (no `eval()` / `exec()`)
+> - Async workers (`API → Redis → Dramatiq → WebSocket` updates)
+> - Hybrid RAG pipeline (600/100 chunking, 128-dim `blake2b` embeddings, cosine + keyword ranking)
+> - Security foundations & scaling trade-offs (`pgvector`, sandboxing, Redis Pub/Sub, rate limiting)
 
 > **Learning Project:** RelayFlow is built primarily for learning and experimentation — exploring how workflow automation engines (such as n8n) and agentic studios are architected end-to-end. It has not been audited or hardened for production workloads.
 
@@ -19,7 +58,7 @@ RelayFlow provides a visual, node-based environment for building, executing, and
 
 - **Auth & Workspaces:** JWT authentication, multi-workspace isolation, role-based access control, and audit logs.
 - **Visual Workflow Editor:** Interactive React Flow canvas with branching logic, undo/redo, auto-save, version history, and JSON import/export.
-- **Execution Engine:** DAG-based workflow runner with 33 built-in nodes (core, integrations, AI, and agent nodes), expressions, retries, and error handling.
+- **Execution Engine:** DAG-based workflow runner with 33 built-in nodes (core, integrations, AI, and agent nodes), safe AST expressions, retries, and error handling.
 - **Triggers & Background Workers:** Webhook endpoints, cron schedules, Dramatiq + Redis workers, and live WebSocket execution updates.
 - **Credentials & Variables:** Fernet-encrypted credentials storage and workspace-scoped variables.
 - **Agent Studio:** AI agent configuration, RAG document search (`PDF`, `DOCX`, text), multi-agent routing, interactive playground, and publishable chat endpoints.
@@ -32,7 +71,7 @@ RelayFlow provides a visual, node-based environment for building, executing, and
 | **Backend** | Python 3.11+, FastAPI, Uvicorn, Pydantic v2, pydantic-settings, SQLAlchemy 2.0 (async), Alembic, Dramatiq, `httpx`, `pyjwt`, `bcrypt`, `cryptography` (Fernet) |
 | **Database & Queue** | PostgreSQL 16 (`asyncpg`, `psycopg2-binary`), SQLite (`aiosqlite` for local dev), Redis 7 |
 | **AI & Document Processing** | Ollama (optional local LLM endpoint), `numpy`, `pypdf`, `python-docx` |
-| **Infrastructure** | Docker, Docker Compose, Nginx 1.27 |
+| **Infrastructure & CI** | Docker, Docker Compose, Nginx 1.27, GitHub Actions |
 
 ## Prerequisites
 
@@ -65,10 +104,16 @@ Update `.env` with your local values (refer to [`.env.example`](.env.example)).
 
 ### 3. Option A — Docker Compose (Recommended)
 
-No manual dependency installation or migration commands are required. The `api` container runs `alembic upgrade head` automatically before starting Uvicorn.
-
 ```bash
 docker compose up --build
+```
+
+The `api` container runs `alembic upgrade head` automatically before starting Uvicorn.
+
+To seed the demo account inside Docker:
+
+```bash
+docker compose exec api python -m app.seed
 ```
 
 ### 4. Option B — Local Development Setup
@@ -80,6 +125,7 @@ cd backend
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 .venv/bin/alembic upgrade head
+.venv/bin/python -m app.seed   # optional demo data
 ```
 
 **Frontend:**
@@ -93,11 +139,6 @@ npm install
 
 ### Docker Compose
 
-```bash
-docker compose up --build
-```
-
-Services started:
 - **Frontend (Nginx):** `http://localhost:5173`
 - **Backend API:** `http://localhost:8000` (OpenAPI docs at `http://localhost:8000/docs`)
 - **PostgreSQL:** `localhost:5432`
@@ -131,12 +172,14 @@ npm run build
 npm run preview
 ```
 
-## Testing & Verification
+## Testing & CI
 
-The backend is configured with `pytest`, `pytest-asyncio`, and `ruff` in [`backend/pyproject.toml`](backend/pyproject.toml). Local tests (`backend/tests/`) are excluded from version control via `.gitignore`.
+Tests live in `backend/tests/` and cover DAG execution order, branching, retries, safe AST expression evaluation, auth/workspace isolation, credential encryption, triggers, workflows, integrations, AI nodes, and Agent Studio.
+
+GitHub Actions (`.github/workflows/ci.yml`) runs linting, tests, typecheck, and the frontend build on every push and pull request to `main`.
 
 ```bash
-# Backend tests (when local test files are present)
+# Backend tests
 cd backend && .venv/bin/python -m pytest -q
 
 # Backend linting
